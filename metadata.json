@@ -1,0 +1,4 @@
+{
+  "name": "Advan X1 Payload Inspector",
+  "description": "Compare MediaTek mt6789 Mali-G57 r38p1 and r54p1 library manifests, inspect SELinux policy archives, test file_contexts rules, and verify SHA-256 checksums."
+}

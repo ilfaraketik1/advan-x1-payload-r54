@@ -1,0 +1,124 @@
+name: Publish Payload Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag rilis GitHub (contoh r54p1-20261221)
+        required: true
+        default: "r54p1-latest"
+        type: string
+      title:
+        description: Judul rilis (opsional)
+        required: false
+        default: "Advan X1 Mali-G57 Payload r54p1"
+        type: string
+      revision:
+        description: Revisi target payload
+        required: true
+        default: "r54p1"
+        type: choice
+        options:
+          - r54p1
+          - r38p1
+      deploy_mode:
+        description: Mode paket deployment
+        required: true
+        default: "magisk"
+        type: choice
+        options:
+          - magisk
+          - vendor
+      include_selinux:
+        description: Sertakan arsip SELinux zip dalam paket
+        required: true
+        default: true
+        type: boolean
+      prerelease:
+        description: Tandai sebagai pre-release
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify manifests and SELinux archives
+        env:
+          REV: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          test -s "advan-x1-manifest-${REV}.txt"
+          test -s "payload/payload-metadata.json"
+          test -s "payload/file_contexts.add"
+          if [[ "$REV" == "r54p1" ]]; then
+            test -s "advan-x1-selinuxr54.zip"
+          else
+            test -s "advan-x1-selinuxr38.zip"
+          fi
+
+      - name: Package payload artifacts
+        env:
+          TARGET_REV: ${{ inputs.revision }}
+          DEPLOY_MODE: ${{ inputs.deploy_mode }}
+          INCLUDE_SELINUX: ${{ inputs.include_selinux }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/package-payload.sh
+          ARTIFACT_NAME="advan-x1-payload-${TARGET_REV}.zip" ./scripts/package-payload.sh
+          mkdir -p dist-release
+          cp "out/advan-x1-payload-${TARGET_REV}.zip" dist-release/
+          cp "out/advan-x1-payload-${TARGET_REV}.zip.sha256" dist-release/
+          cp "advan-x1-manifest-${TARGET_REV}.txt" dist-release/
+          cp payload/payload-metadata.json dist-release/
+          cp payload/file_contexts.add dist-release/
+          ls -lh dist-release
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TITLE: ${{ inputs.title || inputs.tag }}
+          REV: ${{ inputs.revision }}
+          DEPLOY_MODE: ${{ inputs.deploy_mode }}
+          IS_PRERELEASE: ${{ inputs.prerelease == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<EOF_NOTES
+          Payload grafis/vendor **Advan X1** (\`MT6789\`, \`Mali-G57 2 cores r0p1 0x9093\`) — revisi **${REV}**.
+
+          - **Kernel**: \`5.10.276-g27693986\`
+          - **Mali KBASE DDK**: \`r32p1-01eac0 (UK 11.38)\`
+          - **ABI**: \`arm64-v8a\` (\`vendor/lib64/\`)
+          - **Mode paket**: \`${DEPLOY_MODE}\`
+          - **SELinux policy version**: \`202504\` (\`u:object_r:same_process_hal_file:s0\`)
+          - **Deployment**: Gunakan overlay systemless (Magisk/KernelSU) bila partisi \`/vendor\` bertipe \`erofs\` read-only.
+
+          ### Verifikasi checksum
+          \`\`\`sh
+          sha256sum -c advan-x1-payload-${REV}.zip.sha256
+          \`\`\`
+          EOF_NOTES
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber dist-release/*
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_TITLE" \
+              --notes-file release-notes.md \
+              --prerelease="$IS_PRERELEASE"
+          else
+            args=("$RELEASE_TAG" dist-release/* --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes-file release-notes.md)
+            if [[ "$IS_PRERELEASE" == true ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "${args[@]}"
+          fi
