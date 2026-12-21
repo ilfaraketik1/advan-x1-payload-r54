@@ -55,9 +55,14 @@ const ALLOWED_DOWNLOADS: Record<string, { description: string; kind: Downloadabl
 
 const REPO_TEXT_FILES: { path: string; category: RepoFileCategory; description: string }[] = [
   {
+    path: '.github/workflows/build.yml',
+    category: 'Workflow',
+    description: 'Workflow GitHub Actions Android r54p1 library package: ekstrak, verifikasi SHA-256 & ELF arm64, diff SELinux, dan upload artifact.',
+  },
+  {
     path: '.github/workflows/publish-payload.yml',
     category: 'Workflow',
-    description: 'Workflow GitHub Actions untuk verifikasi, pengemasan, dan rilis payload otomatis.',
+    description: 'Workflow GitHub Actions untuk mengunduh artifact build.yml dan menerbitkan rilis GitHub otomatis.',
   },
   {
     path: 'scripts/package-payload.sh',

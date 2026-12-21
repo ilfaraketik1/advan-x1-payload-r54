@@ -29,7 +29,7 @@ const NAV_ITEMS: { id: ActiveTab; label: string }[] = [
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [config, setConfig] = useState<PayloadConfig>(DEFAULT_PAYLOAD_CONFIG);
-  const [activeRepoPath, setActiveRepoPath] = useState('.github/workflows/publish-payload.yml');
+  const [activeRepoPath, setActiveRepoPath] = useState('.github/workflows/build.yml');
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [manifestDiff, setManifestDiff] = useState<ManifestDiffResponse | null>(null);

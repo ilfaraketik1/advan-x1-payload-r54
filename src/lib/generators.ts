@@ -148,12 +148,19 @@ export function generateMetadataJson(config: PayloadConfig, overview: OverviewRe
 
 export function generateWorkflowDispatch(config: PayloadConfig): string {
   return [
+    '# 1. Jalankan workflow paket library (verifikasi SHA-256, ELF arm64, diff SELinux & upload artifact)',
+    'gh workflow run build.yml \\',
+    `  -f revision="${config.targetRevision}" \\`,
+    `  -f deploy_mode="${config.deployMode}" \\`,
+    `  -f include_selinux="${config.includeSelinux ? 'true' : 'false'}" \\`,
+    '  -f verify_elf="true" \\',
+    '  -f run_selinux_diff="true"',
+    '',
+    '# 2. Setelah build.yml sukses, terbitkan rilis GitHub dari artifact tersebut',
     'gh workflow run publish-payload.yml \\',
     `  -f tag="${config.releaseTag}" \\`,
     `  -f title="${config.releaseTitle}" \\`,
     `  -f revision="${config.targetRevision}" \\`,
-    `  -f deploy_mode="${config.deployMode}" \\`,
-    `  -f include_selinux="${config.includeSelinux ? 'true' : 'false'}" \\`,
     `  -f prerelease="${config.prerelease ? 'true' : 'false'}"`,
   ].join('\n');
 }

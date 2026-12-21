@@ -155,8 +155,12 @@ export function OverviewView({ data, onNavigate, onOpenRepoFile }: OverviewViewP
           <div className="divide-y divide-slate-100">
             {[
               {
+                path: '.github/workflows/build.yml',
+                desc: 'Workflow paket library r54p1: verifikasi SHA-256, ELF arm64, diff SELinux, & upload artifact.',
+              },
+              {
                 path: '.github/workflows/publish-payload.yml',
-                desc: 'Workflow GitHub Actions untuk rilis paket & SHA256SUMS.',
+                desc: 'Workflow rilis GitHub: ambil artifact dari build.yml & unggah rilis otomatis.',
               },
               {
                 path: 'scripts/package-payload.sh',
