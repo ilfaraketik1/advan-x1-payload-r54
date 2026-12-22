@@ -171,6 +171,10 @@ export function OverviewView({ data, onNavigate, onOpenRepoFile }: OverviewViewP
                 desc: 'Tambahan 3 aturan same_process_hal_file khusus r54p1.',
               },
               {
+                path: 'payload/egl-yuv-buckets.prop',
+                desc: '12 YUV bucket (24 properti EGL) dari buildr54.prop.',
+              },
+              {
                 path: 'payload/payload-metadata.json',
                 desc: 'Metadata terverifikasi untuk perangkat Advan X1 & SELinux.',
               },
@@ -198,9 +202,9 @@ export function OverviewView({ data, onNavigate, onOpenRepoFile }: OverviewViewP
       {/* Original artifacts table */}
       <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200">
-          <h2 className="text-base font-semibold text-slate-900">Artefak asli repositori</h2>
+          <h2 className="text-base font-semibold text-slate-900">Artefak & paket payload</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unduh langsung manifest SHA-256, arsip SELinux, dan README dari repositori sumber.
+            Unduh paket overlay r54p1/r38p1 hasil build ulang, manifest SHA-256, properti YUV, dan arsip SELinux.
           </p>
         </div>
         <div className="overflow-x-auto">

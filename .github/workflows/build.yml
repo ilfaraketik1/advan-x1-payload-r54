@@ -1,5 +1,5 @@
 # Build & package the Advan X1 (MT6789 / Mali-G57 r0p1 0x9093) r54p1 library payload.
-# Verifies all 41 SHA-256 entries (or 37 for r38p1), checks ELF arm64 ABI, compares SELinux archives,
+# Verifies all 71 SHA-256 entries (or 67 for r38p1), checks ELF arm64 ABI, compares SELinux archives,
 # and uploads the packaged artifact for publish-payload.yml.
 
 name: Android r54p1 library package (Advan X1)
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       revision:
-        description: Revisi payload target (r54p1 = 41 lib, r38p1 = 37 lib)
+        description: Revisi payload target (r54p1 = 71 lib, r38p1 = 67 lib)
         required: true
         default: r54p1
         type: choice
@@ -77,25 +77,34 @@ jobs:
           REV: ${{ inputs.revision || 'r54p1' }}
         run: |
           set -euo pipefail
+          REV_SHORT="${REV%%p*}"
+          SRC_TAR="eglr${REV_SHORT#r}.tar.xz"
           SRC_ZIP="advan-x1-payload-${REV}.zip"
           MANIFEST="advan-x1-manifest-${REV}.txt"
 
-          test -s "$SRC_ZIP" || { echo "Arsip sumber tidak ditemukan: $SRC_ZIP" >&2; exit 2; }
           test -s "$MANIFEST" || { echo "Manifest tidak ditemukan: $MANIFEST" >&2; exit 2; }
 
           rm -rf out/extract out/vendor-src
           mkdir -p out/extract out/vendor-src
-          unzip -q "$SRC_ZIP" -d out/extract
 
-          # Mendukung struktur root-wrapped (advan-x1-payload-r54p1/vendor/...) maupun flat (vendor/...)
-          if [[ -d "out/extract/advan-x1-payload-${REV}/vendor" ]]; then
-            cp -a "out/extract/advan-x1-payload-${REV}/vendor" out/vendor-src/vendor
-            cp -a "out/extract/advan-x1-payload-${REV}/"* out/extract/ 2>/dev/null || true
-          elif [[ -d "out/extract/vendor" ]]; then
-            cp -a out/extract/vendor out/vendor-src/vendor
+          if [[ -s "$SRC_TAR" ]]; then
+            echo "Mengekstrak $SRC_TAR..."
+            mkdir -p out/vendor-src/vendor/lib64
+            tar -xJf "$SRC_TAR" -C out/vendor-src/vendor/lib64
+          elif [[ -s "$SRC_ZIP" ]]; then
+            unzip -q "$SRC_ZIP" -d out/extract
+            if [[ -d "out/extract/advan-x1-payload-${REV}/vendor" ]]; then
+              cp -a "out/extract/advan-x1-payload-${REV}/vendor" out/vendor-src/vendor
+              cp -a "out/extract/advan-x1-payload-${REV}/"* out/extract/ 2>/dev/null || true
+            elif [[ -d "out/extract/vendor" ]]; then
+              cp -a out/extract/vendor out/vendor-src/vendor
+            else
+              echo "Direktori vendor/ tidak ditemukan di dalam $SRC_ZIP" >&2
+              exit 3
+            fi
           else
-            echo "Direktori vendor/ tidak ditemukan di dalam $SRC_ZIP" >&2
-            exit 3
+            echo "Arsip sumber tidak ditemukan: $SRC_TAR maupun $SRC_ZIP" >&2
+            exit 2
           fi
 
           echo "Jumlah file .so ditemukan: $(find out/vendor-src/vendor -name '*.so' | wc -l)"
@@ -183,6 +192,7 @@ jobs:
           cp "advan-x1-manifest-${REV}.txt" out/artifacts/
           cp payload/payload-metadata.json out/artifacts/
           cp payload/file_contexts.add out/artifacts/
+          cp payload/egl-yuv-buckets.prop out/artifacts/
           if [[ -d out/reports ]]; then
             cp -a out/reports out/artifacts/
           fi
@@ -198,6 +208,7 @@ jobs:
             out/artifacts/advan-x1-manifest-${{ inputs.revision || 'r54p1' }}.txt
             out/artifacts/payload-metadata.json
             out/artifacts/file_contexts.add
+            out/artifacts/egl-yuv-buckets.prop
             out/artifacts/reports/
           if-no-files-found: error
           retention-days: 30

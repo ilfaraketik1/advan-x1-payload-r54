@@ -25,31 +25,66 @@ const ROOT_DIR = process.cwd();
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-const ALLOWED_DOWNLOADS: Record<string, { description: string; kind: DownloadableFile['kind']; mime: string }> = {
-  'README.md': {
-    description: 'Metadata sumber payload, versi kernel, spesifikasi GPU, dan tata letak direktori.',
+const ALLOWED_DOWNLOADS: Record<string, { diskPath: string; description: string; kind: DownloadableFile['kind']; mime: string }> = {
+  'advan-x1-payload-r54p1.zip': {
+    diskPath: 'out/advan-x1-payload-r54p1.zip',
+    description: 'Paket overlay Magisk/KernelSU r54p1 hasil build ulang (71 library + SELinux + system.prop YUV).',
     kind: 'docs',
-    mime: 'text/markdown; charset=utf-8',
+    mime: 'application/zip',
   },
-  'advan-x1-manifest-r38p1.txt': {
-    description: 'Manifest checksum SHA-256 baseline r38p1 (37 file library).',
+  'advan-x1-payload-r54p1.zip.sha256': {
+    diskPath: 'out/advan-x1-payload-r54p1.zip.sha256',
+    description: 'Checksum SHA-256 untuk advan-x1-payload-r54p1.zip.',
+    kind: 'manifest',
+    mime: 'text/plain; charset=utf-8',
+  },
+  'advan-x1-payload-r38p1.zip': {
+    diskPath: 'out/advan-x1-payload-r38p1.zip',
+    description: 'Paket overlay baseline r38p1 hasil build ulang (67 library + SELinux).',
+    kind: 'docs',
+    mime: 'application/zip',
+  },
+  'advan-x1-payload-r38p1.zip.sha256': {
+    diskPath: 'out/advan-x1-payload-r38p1.zip.sha256',
+    description: 'Checksum SHA-256 untuk advan-x1-payload-r38p1.zip.',
     kind: 'manifest',
     mime: 'text/plain; charset=utf-8',
   },
   'advan-x1-manifest-r54p1.txt': {
-    description: 'Manifest checksum SHA-256 target r54p1 (41 file library).',
+    diskPath: 'advan-x1-manifest-r54p1.txt',
+    description: 'Manifest checksum SHA-256 target r54p1 (71 file library dari eglr54.tar.xz).',
     kind: 'manifest',
     mime: 'text/plain; charset=utf-8',
   },
-  'advan-x1-selinuxr38.zip': {
-    description: 'Arsip kebijakan SELinux dan konteks vendor untuk r38p1.',
+  'advan-x1-manifest-r38p1.txt': {
+    diskPath: 'advan-x1-manifest-r38p1.txt',
+    description: 'Manifest checksum SHA-256 baseline r38p1 (67 file library dari eglr38.tar.xz).',
+    kind: 'manifest',
+    mime: 'text/plain; charset=utf-8',
+  },
+  'egl-yuv-buckets.prop': {
+    diskPath: 'payload/egl-yuv-buckets.prop',
+    description: '12 YUV bucket (24 properti EGL) tambahan dari buildr54.prop.',
+    kind: 'docs',
+    mime: 'text/plain; charset=utf-8',
+  },
+  'advan-x1-selinuxr54.zip': {
+    diskPath: 'advan-x1-selinuxr54.zip',
+    description: 'Arsip kebijakan SELinux dan konteks vendor terbaru untuk r54p1 (identik dengan etcr54-1.zip).',
     kind: 'selinux',
     mime: 'application/zip',
   },
-  'advan-x1-selinuxr54.zip': {
-    description: 'Arsip kebijakan SELinux dan konteks vendor terbaru untuk r54p1.',
+  'advan-x1-selinuxr38.zip': {
+    diskPath: 'advan-x1-selinuxr38.zip',
+    description: 'Arsip kebijakan SELinux dan konteks vendor untuk r38p1 (identik dengan etcr38-1.zip).',
     kind: 'selinux',
     mime: 'application/zip',
+  },
+  'README.md': {
+    diskPath: 'README.md',
+    description: 'Metadata sumber payload, versi kernel, spesifikasi GPU, dan tata letak direktori.',
+    kind: 'docs',
+    mime: 'text/markdown; charset=utf-8',
   },
 };
 
@@ -67,12 +102,17 @@ const REPO_TEXT_FILES: { path: string; category: RepoFileCategory; description: 
   {
     path: 'scripts/package-payload.sh',
     category: 'Skrip',
-    description: 'Skrip bash pengemas payload r54p1/r38p1 (mode Magisk/KernelSU overlay atau repack vendor).',
+    description: 'Skrip bash pengemas payload r54p1/r38p1 (mode Magisk/KernelSU overlay atau repack vendor, mendukung eglr*.tar.xz).',
   },
   {
     path: 'payload/payload-metadata.json',
     category: 'Meta',
-    description: 'Metadata JSON terverifikasi untuk perangkat Advan X1, delta manifest, dan kebijakan SELinux.',
+    description: 'Metadata JSON terverifikasi untuk perangkat Advan X1, delta manifest (71/67), YUV props, dan kebijakan SELinux.',
+  },
+  {
+    path: 'payload/egl-yuv-buckets.prop',
+    category: 'Meta',
+    description: 'Tambahan 12 YUV bucket (24 properti ro.vendor.arm.egl.configs.*) dari buildr54.prop.',
   },
   {
     path: 'payload/file_contexts.add',
@@ -92,12 +132,12 @@ const REPO_TEXT_FILES: { path: string; category: RepoFileCategory; description: 
   {
     path: 'advan-x1-manifest-r54p1.txt',
     category: 'Manifest',
-    description: 'Daftar lengkap 41 checksum SHA-256 library target r54p1.',
+    description: 'Daftar lengkap 71 checksum SHA-256 library target r54p1.',
   },
   {
     path: 'advan-x1-manifest-r38p1.txt',
     category: 'Manifest',
-    description: 'Daftar lengkap 37 checksum SHA-256 library baseline r38p1.',
+    description: 'Daftar lengkap 67 checksum SHA-256 library baseline r38p1.',
   },
 ];
 
@@ -502,7 +542,7 @@ async function loadRepoCache(): Promise<RepoCache> {
   const downloadCandidates = await Promise.all(
     Object.entries(ALLOWED_DOWNLOADS).map(async ([name, meta]) => {
       try {
-        const stat = await fs.stat(path.join(ROOT_DIR, name));
+        const stat = await fs.stat(path.join(ROOT_DIR, meta.diskPath));
         return {
           name,
           sizeBytes: stat.size,
@@ -929,7 +969,7 @@ async function startServer() {
       return;
     }
     try {
-      const fullPath = path.join(ROOT_DIR, fileName);
+      const fullPath = path.join(ROOT_DIR, meta.diskPath);
       const data = await fs.readFile(fullPath);
       res.setHeader('Content-Type', meta.mime);
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);

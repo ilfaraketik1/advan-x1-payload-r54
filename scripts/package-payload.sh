@@ -14,12 +14,39 @@ ZIP="$OUT/$ARTIFACT_NAME"
 if [[ "$TARGET_REV" == "r54p1" ]]; then
   MANIFEST="$ROOT/advan-x1-manifest-r54p1.txt"
   SELINUX_ZIP="$ROOT/advan-x1-selinuxr54.zip"
+  TAR_SRC="$ROOT/eglr54.tar.xz"
+  VER_CODE="5401"
 else
   MANIFEST="$ROOT/advan-x1-manifest-r38p1.txt"
   SELINUX_ZIP="$ROOT/advan-x1-selinuxr38.zip"
+  TAR_SRC="$ROOT/eglr38.tar.xz"
+  VER_CODE="3801"
 fi
 
 [[ -s "$MANIFEST" ]] || { echo "Manifest tidak ditemukan: $MANIFEST" >&2; exit 2; }
+
+rm -rf "$STAGE"
+mkdir -p "$STAGE" "$OUT"
+
+TEMP_EXTRACT=""
+cleanup() {
+  if [[ -n "$TEMP_EXTRACT" && -d "$TEMP_EXTRACT" ]]; then
+    rm -rf "$TEMP_EXTRACT"
+  fi
+}
+trap cleanup EXIT
+
+if [[ ! -d "$VENDOR_ROOT" && -s "$TAR_SRC" ]]; then
+  echo "==> Mengekstrak sumber library dari $TAR_SRC"
+  TEMP_EXTRACT=$(mktemp -d)
+  mkdir -p "$TEMP_EXTRACT/vendor/lib64"
+  if command -v xz >/dev/null 2>&1; then
+    tar -xJf "$TAR_SRC" -C "$TEMP_EXTRACT/vendor/lib64"
+  else
+    python3 -c "import tarfile; tarfile.open('$TAR_SRC', 'r:xz').extractall('$TEMP_EXTRACT/vendor/lib64')"
+  fi
+  VENDOR_ROOT="$TEMP_EXTRACT"
+fi
 
 echo "==> Verifikasi SHA-256 terhadap $MANIFEST"
 if [[ -d "$VENDOR_ROOT" ]]; then
@@ -34,11 +61,8 @@ if [[ -d "$VENDOR_ROOT" ]]; then
     fi
   done < "$MANIFEST"
 else
-  echo "Peringatan: VENDOR_ROOT ($VENDOR_ROOT) belum ada; membuat kerangka paket dari metadata & manifest saja." >&2
+  echo "Peringatan: VENDOR_ROOT ($VENDOR_ROOT) dan $TAR_SRC belum ada; membuat kerangka paket dari metadata & manifest saja." >&2
 fi
-
-rm -rf "$STAGE"
-mkdir -p "$STAGE" "$OUT"
 
 if [[ "$DEPLOY_MODE" == "magisk" ]]; then
   DEST_PREFIX="$STAGE/system/vendor"
@@ -46,17 +70,20 @@ if [[ "$DEPLOY_MODE" == "magisk" ]]; then
 id=advan_x1_mali_${TARGET_REV}
 name=Advan X1 Mali-G57 ${TARGET_REV}
 version=${TARGET_REV}
-versionCode=5401
+versionCode=${VER_CODE}
 author=ilfaraketik1
-description=Payload userspace Mali-G57 ${TARGET_REV} untuk MediaTek MT6789 (systemless overlay).
+description=Payload userspace Mali-G57 ${TARGET_REV} untuk MediaTek MT6789H (systemless overlay).
 EOF_PROP
   mkdir -p "$STAGE/META-INF/com/google/android"
-  cp "$ROOT/payload/file_contexts.add" "$STAGE/file_contexts.add"
+  if [[ "$TARGET_REV" == "r54p1" ]]; then
+    [[ -s "$ROOT/payload/file_contexts.add" ]] && cp "$ROOT/payload/file_contexts.add" "$STAGE/file_contexts.add"
+    [[ -s "$ROOT/payload/egl-yuv-buckets.prop" ]] && cp "$ROOT/payload/egl-yuv-buckets.prop" "$STAGE/system.prop"
+  fi
 else
   DEST_PREFIX="$STAGE/vendor"
 fi
 
-mkdir -p "$DEST_PREFIX/lib64/egl/mt6789" "$DEST_PREFIX/lib64/hw/mt6789" "$DEST_PREFIX/lib64/mt6789"
+mkdir -p "$DEST_PREFIX/lib64/egl/mt6789" "$DEST_PREFIX/lib64/hw/mt6789"
 
 if [[ -d "$VENDOR_ROOT" ]]; then
   while read -r _ relpath; do
