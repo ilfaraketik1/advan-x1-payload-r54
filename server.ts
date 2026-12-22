@@ -28,19 +28,25 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const ALLOWED_DOWNLOADS: Record<string, { diskPath: string; description: string; kind: DownloadableFile['kind']; mime: string }> = {
   'advan-x1-payload-r54p1.zip': {
     diskPath: 'out/advan-x1-payload-r54p1.zip',
-    description: 'Paket overlay Magisk/KernelSU r54p1 hasil build ulang (71 library + SELinux + system.prop YUV).',
+    description: 'Paket delta-only Magisk/KernelSU r54p1 (hanya 4 lib baru + 2 lib diubah + 1 vendor_file_contexts + system.prop YUV).',
     kind: 'docs',
     mime: 'application/zip',
   },
   'advan-x1-payload-r54p1.zip.sha256': {
     diskPath: 'out/advan-x1-payload-r54p1.zip.sha256',
-    description: 'Checksum SHA-256 untuk advan-x1-payload-r54p1.zip.',
+    description: 'Checksum SHA-256 untuk advan-x1-payload-r54p1.zip (delta-only).',
+    kind: 'manifest',
+    mime: 'text/plain; charset=utf-8',
+  },
+  'advan-x1-manifest-r54p1-delta.txt': {
+    diskPath: 'advan-x1-manifest-r54p1-delta.txt',
+    description: 'Manifest delta r54p1 (6 library baru & dimodifikasi dari r38p1).',
     kind: 'manifest',
     mime: 'text/plain; charset=utf-8',
   },
   'advan-x1-payload-r38p1.zip': {
     diskPath: 'out/advan-x1-payload-r38p1.zip',
-    description: 'Paket overlay baseline r38p1 hasil build ulang (67 library + SELinux).',
+    description: 'Arsip baseline lengkap r38p1 (67 library + SELinux).',
     kind: 'docs',
     mime: 'application/zip',
   },
@@ -52,7 +58,7 @@ const ALLOWED_DOWNLOADS: Record<string, { diskPath: string; description: string;
   },
   'advan-x1-manifest-r54p1.txt': {
     diskPath: 'advan-x1-manifest-r54p1.txt',
-    description: 'Manifest checksum SHA-256 target r54p1 (71 file library dari eglr54.tar.xz).',
+    description: 'Manifest checksum SHA-256 lengkap r54p1 (71 file library dari eglr54.tar.xz).',
     kind: 'manifest',
     mime: 'text/plain; charset=utf-8',
   },
@@ -128,6 +134,11 @@ const REPO_TEXT_FILES: { path: string; category: RepoFileCategory; description: 
     path: 'README.md',
     category: 'Dokumen',
     description: 'Ringkasan utama repositori advan-x1-payload-r54.',
+  },
+  {
+    path: 'advan-x1-manifest-r54p1-delta.txt',
+    category: 'Manifest',
+    description: 'Daftar 6 library delta r54p1 (4 baru + 2 dimodifikasi dibanding r38p1).',
   },
   {
     path: 'advan-x1-manifest-r54p1.txt',

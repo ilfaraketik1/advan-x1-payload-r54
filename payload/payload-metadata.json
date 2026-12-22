@@ -67,5 +67,27 @@
     "All 67 binaries in eglr38.tar.xz and 71 binaries in eglr54.tar.xz verified as ELF64 AArch64 (arm64-v8a).",
     "eglr38.tar.xz note: egl/libGLES_mali.so matches r54p1 SHA-256 (83697701ce0c...), while egl/mt6789/libGLES_mali.so is r38p1 (3a5cf2dda7e0... -> 83697701ce0c...).",
     "etc/selinux/* inside etcr38-1.zip and etcr54-1.zip matches advan-x1-selinuxr38.zip and advan-x1-selinuxr54.zip byte-for-byte."
-  ]
+  ],
+  "packaging_mode": "delta-only (added & modified vs r38p1)",
+  "manifest_r54p1_delta": "advan-x1-manifest-r54p1-delta.txt",
+  "delta_payload": {
+    "included_library_count": 6,
+    "excluded_unchanged_library_count": 65,
+    "added_libraries": [
+      "/vendor/lib64/android.hardware.graphics.common-V6-ndk.so",
+      "/vendor/lib64/libmtk_mali_user.so",
+      "/vendor/lib64/libr54shim.so",
+      "/vendor/lib64/vendor.mediatek.hardware.graphics-V1-ndk.so"
+    ],
+    "modified_libraries": [
+      "/vendor/lib64/egl/mt6789/libGLES_mali.so",
+      "/vendor/lib64/libgpud.so"
+    ],
+    "included_etc_files": [
+      "/vendor/etc/selinux/vendor_file_contexts"
+    ],
+    "excluded_unchanged_etc_count": 427,
+    "included_build_prop_delta": "payload/egl-yuv-buckets.prop (system.prop)",
+    "included_selinux_rules_add": "payload/file_contexts.add"
+  }
 }

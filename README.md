@@ -53,9 +53,10 @@ Alur kerja dibagi menjadi dua tahap (mengikuti pola `mesa-advan-x1`):
 - `eglr54.tar.xz` / `eglr38.tar.xz` — arsip sumber 71/67 library `vendor/lib64/`
 - `etcr54-1.zip` / `etcr38-1.zip` — arsip sumber 428 file `vendor/etc/`
 - `buildr54.prop` / `buildr38.prop` — properti `vendor/build.prop` sumber
-- `out/advan-x1-payload-r54p1.zip` & `.sha256` — paket overlay Magisk/KernelSU `r54p1` hasil build ulang
-- `out/advan-x1-payload-r38p1.zip` & `.sha256` — paket overlay baseline `r38p1` hasil build ulang
-- `advan-x1-manifest-r54p1.txt` / `advan-x1-manifest-r38p1.txt` — manifest SHA-256 library (71 & 67 entri)
+- `out/advan-x1-payload-r54p1.zip` & `.sha256` — paket **delta-only** Magisk/KernelSU `r54p1` (20.91 MB: 4 lib baru + 2 lib diubah + `vendor_file_contexts` + `system.prop` YUV; 65 lib & 427 file `etc/` identik dikecualikan)
+- `out/advan-x1-payload-r38p1.zip` & `.sha256` — arsip baseline lengkap `r38p1`
+- `advan-x1-manifest-r54p1-delta.txt` — manifest SHA-256 delta `r54p1` (6 entri baru & diubah)
+- `advan-x1-manifest-r54p1.txt` / `advan-x1-manifest-r38p1.txt` — manifest SHA-256 lengkap (71 & 67 entri)
 - `payload/egl-yuv-buckets.prop` — 12 YUV bucket (24 properti) tambahan untuk `r54p1`
 - `payload/file_contexts.add` — tambahan aturan SELinux `same_process_hal_file` untuk `r54p1`
 - `payload/payload-metadata.json` — metadata JSON perangkat, delta manifest, `etc`, `build.prop`, dan SELinux

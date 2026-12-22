@@ -8,11 +8,16 @@ STAGE="$OUT/payload-stage"
 TARGET_REV=${TARGET_REV:-"r54p1"}
 DEPLOY_MODE=${DEPLOY_MODE:-"magisk"}
 INCLUDE_SELINUX=${INCLUDE_SELINUX:-true}
+DELTA_ONLY=${DELTA_ONLY:-"true"}
 ARTIFACT_NAME=${ARTIFACT_NAME:-"advan-x1-payload-${TARGET_REV}.zip"}
 ZIP="$OUT/$ARTIFACT_NAME"
 
 if [[ "$TARGET_REV" == "r54p1" ]]; then
-  MANIFEST="$ROOT/advan-x1-manifest-r54p1.txt"
+  if [[ "$DELTA_ONLY" == "true" && -s "$ROOT/advan-x1-manifest-r54p1-delta.txt" ]]; then
+    MANIFEST="$ROOT/advan-x1-manifest-r54p1-delta.txt"
+  else
+    MANIFEST="$ROOT/advan-x1-manifest-r54p1.txt"
+  fi
   SELINUX_ZIP="$ROOT/advan-x1-selinuxr54.zip"
   TAR_SRC="$ROOT/eglr54.tar.xz"
   VER_CODE="5401"
@@ -68,8 +73,8 @@ if [[ "$DEPLOY_MODE" == "magisk" ]]; then
   DEST_PREFIX="$STAGE/system/vendor"
   cat > "$STAGE/module.prop" <<EOF_PROP
 id=advan_x1_mali_${TARGET_REV}
-name=Advan X1 Mali-G57 ${TARGET_REV}
-version=${TARGET_REV}
+name=Advan X1 Mali-G57 ${TARGET_REV}$([[ "$TARGET_REV" == "r54p1" && "$DELTA_ONLY" == "true" ]] && echo " (Delta)" || true)
+version=${TARGET_REV}$([[ "$TARGET_REV" == "r54p1" && "$DELTA_ONLY" == "true" ]] && echo "-delta" || true)
 versionCode=${VER_CODE}
 author=ilfaraketik1
 description=Payload userspace Mali-G57 ${TARGET_REV} untuk MediaTek MT6789H (systemless overlay).
@@ -97,10 +102,15 @@ cp "$MANIFEST" "$STAGE/SHA256SUMS.txt"
 cp "$ROOT/payload/payload-metadata.json" "$STAGE/payload-metadata.json"
 
 if [[ "$INCLUDE_SELINUX" == "true" && -s "$SELINUX_ZIP" ]]; then
-  mkdir -p "$STAGE/selinux"
-  cp "$SELINUX_ZIP" "$STAGE/selinux/"
-  if [[ "$TARGET_REV" == "r54p1" && -s "$ROOT/payload/file_contexts.add" ]]; then
-    cp "$ROOT/payload/file_contexts.add" "$STAGE/selinux/file_contexts.add"
+  if [[ "$TARGET_REV" == "r54p1" && "$DELTA_ONLY" == "true" && -s "$ROOT/etcr54-1.zip" ]]; then
+    mkdir -p "$DEST_PREFIX/etc/selinux"
+    python3 -c "import zipfile; z=zipfile.ZipFile('$ROOT/etcr54-1.zip'); open('$DEST_PREFIX/etc/selinux/vendor_file_contexts','wb').write(z.read('etc/selinux/vendor_file_contexts'))"
+  else
+    mkdir -p "$STAGE/selinux"
+    cp "$SELINUX_ZIP" "$STAGE/selinux/"
+    if [[ "$TARGET_REV" == "r54p1" && -s "$ROOT/payload/file_contexts.add" ]]; then
+      cp "$ROOT/payload/file_contexts.add" "$STAGE/selinux/file_contexts.add"
+    fi
   fi
 fi
 
