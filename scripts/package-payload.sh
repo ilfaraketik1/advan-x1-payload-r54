@@ -79,6 +79,54 @@ versionCode=${VER_CODE}
 author=ilfaraketik1
 description=Payload userspace Mali-G57 ${TARGET_REV} untuk MediaTek MT6789H (systemless overlay).
 EOF_PROP
+
+  cat > "$STAGE/customize.sh" <<'EOF_CUST'
+#!/system/bin/sh
+# Ensure proper permissions and SELinux contexts so SurfaceFlinger, Gralloc,
+# Camera HAL, and apps can dlopen() vendor GPU libraries under enforcing SELinux.
+
+if [ -d "/data/adb/modules/mali_panfrost_vk13" ] && [ ! -f "/data/adb/modules/mali_panfrost_vk13/disable" ]; then
+  ui_print "! Peringatan: Modul mali_panfrost_vk13 terdeteksi aktif."
+  ui_print "! Nonaktifkan mali_panfrost_vk13 agar tidak bentrok dengan Mali kbase r32p1."
+fi
+
+if [ -d "$MODPATH/system/vendor" ]; then
+  set_perm_recursive "$MODPATH/system/vendor" 0 0 0755 0644 u:object_r:vendor_file:s0
+  find "$MODPATH/system/vendor" -type f -name '*.so' | while read -r sofile; do
+    set_perm "$sofile" 0 0 0644 u:object_r:same_process_hal_file:s0
+  done
+  if [ -d "$MODPATH/system/vendor/etc" ]; then
+    set_perm_recursive "$MODPATH/system/vendor/etc" 0 0 0755 0644 u:object_r:vendor_configs_file:s0
+  fi
+  if [ -f "$MODPATH/system/vendor/etc/selinux/vendor_file_contexts" ]; then
+    set_perm "$MODPATH/system/vendor/etc/selinux/vendor_file_contexts" 0 0 0644 u:object_r:file_contexts_file:s0
+  fi
+fi
+EOF_CUST
+  chmod 0755 "$STAGE/customize.sh"
+
+  cat > "$STAGE/post-fs-data.sh" <<'EOF_POSTFS'
+#!/system/bin/sh
+MODDIR="${0%/*}"
+
+# Re-apply SELinux labels at early boot (before voidzmount/overlay & surfaceflinger)
+# to prevent avc: denied { read } with u:object_r:unlabeled:s0 or adb_data_file.
+if [ -d "$MODDIR/system/vendor" ]; then
+  chown -R 0:0 "$MODDIR/system/vendor" 2>/dev/null || true
+  find "$MODDIR/system/vendor" -type d -exec chmod 0755 {} + 2>/dev/null || true
+  find "$MODDIR/system/vendor" -type f -exec chmod 0644 {} + 2>/dev/null || true
+  chcon -R u:object_r:vendor_file:s0 "$MODDIR/system/vendor" 2>/dev/null || true
+  find "$MODDIR/system/vendor" -type f -name '*.so' -exec chcon u:object_r:same_process_hal_file:s0 {} + 2>/dev/null || true
+  if [ -d "$MODDIR/system/vendor/etc" ]; then
+    chcon -R u:object_r:vendor_configs_file:s0 "$MODDIR/system/vendor/etc" 2>/dev/null || true
+  fi
+  if [ -f "$MODDIR/system/vendor/etc/selinux/vendor_file_contexts" ]; then
+    chcon u:object_r:file_contexts_file:s0 "$MODDIR/system/vendor/etc/selinux/vendor_file_contexts" 2>/dev/null || true
+  fi
+fi
+EOF_POSTFS
+  chmod 0755 "$STAGE/post-fs-data.sh"
+
   mkdir -p "$STAGE/META-INF/com/google/android"
   if [[ "$TARGET_REV" == "r54p1" ]]; then
     [[ -s "$ROOT/payload/file_contexts.add" ]] && cp "$ROOT/payload/file_contexts.add" "$STAGE/file_contexts.add"
@@ -104,12 +152,44 @@ cp "$ROOT/payload/payload-metadata.json" "$STAGE/payload-metadata.json"
 if [[ "$INCLUDE_SELINUX" == "true" && -s "$SELINUX_ZIP" ]]; then
   if [[ "$TARGET_REV" == "r54p1" && "$DELTA_ONLY" == "true" && -s "$ROOT/etcr54-1.zip" ]]; then
     mkdir -p "$DEST_PREFIX/etc/selinux"
-    python3 -c "import zipfile; z=zipfile.ZipFile('$ROOT/etcr54-1.zip'); open('$DEST_PREFIX/etc/selinux/vendor_file_contexts','wb').write(z.read('etc/selinux/vendor_file_contexts'))"
+    python3 - "$ROOT/etcr54-1.zip" "$ROOT/payload/file_contexts.add" "$DEST_PREFIX/etc/selinux/vendor_file_contexts" <<'EOF_PY'
+import sys, zipfile
+etc_zip, add_file, out_file = sys.argv[1:4]
+with zipfile.ZipFile(etc_zip) as z:
+    base = z.read("etc/selinux/vendor_file_contexts").decode("utf-8")
+lines = base.splitlines()
+existing = set(l.strip() for l in lines if l.strip())
+with open(add_file, "r", encoding="utf-8") as f:
+    for raw in f:
+        s = raw.strip()
+        if s and s not in existing:
+            lines.append(raw.rstrip("\n"))
+            existing.add(s)
+with open(out_file, "w", encoding="utf-8") as out:
+    out.write("\n".join(lines) + "\n")
+EOF_PY
   else
     mkdir -p "$STAGE/selinux"
     cp "$SELINUX_ZIP" "$STAGE/selinux/"
     if [[ "$TARGET_REV" == "r54p1" && -s "$ROOT/payload/file_contexts.add" ]]; then
       cp "$ROOT/payload/file_contexts.add" "$STAGE/selinux/file_contexts.add"
+      python3 - "$SELINUX_ZIP" "$ROOT/payload/file_contexts.add" "$STAGE/selinux/vendor_file_contexts.merged" <<'EOF_PY'
+import sys, zipfile
+selinux_zip, add_file, out_file = sys.argv[1:4]
+with zipfile.ZipFile(selinux_zip) as z:
+    names = [n for n in z.namelist() if n.endswith("vendor_file_contexts")]
+    base = z.read(names[0]).decode("utf-8") if names else ""
+lines = base.splitlines()
+existing = set(l.strip() for l in lines if l.strip())
+with open(add_file, "r", encoding="utf-8") as f:
+    for raw in f:
+        s = raw.strip()
+        if s and s not in existing:
+            lines.append(raw.rstrip("\n"))
+            existing.add(s)
+with open(out_file, "w", encoding="utf-8") as out:
+    out.write("\n".join(lines) + "\n")
+EOF_PY
     fi
   fi
 fi

@@ -7,6 +7,7 @@ import {
   generateMetadataJson,
   generateModuleProp,
   generatePackageCommand,
+  generatePostFsDataSh,
   generateWorkflowDispatch,
   validatePayloadConfig,
   type PayloadConfig,
@@ -19,7 +20,7 @@ interface ConfiguratorViewProps {
   onChange: (next: PayloadConfig) => void;
 }
 
-type OutputTab = 'command' | 'metadata' | 'module' | 'contexts' | 'workflow';
+type OutputTab = 'command' | 'metadata' | 'module' | 'postfs' | 'contexts' | 'workflow';
 
 export function ConfiguratorView({ config, overview, onChange }: ConfiguratorViewProps) {
   const [outputTab, setOutputTab] = useState<OutputTab>('command');
@@ -31,6 +32,7 @@ export function ConfiguratorView({ config, overview, onChange }: ConfiguratorVie
   const commandText = useMemo(() => generatePackageCommand(config), [config]);
   const metadataText = useMemo(() => generateMetadataJson(config, overview), [config, overview]);
   const modulePropText = useMemo(() => generateModuleProp(config), [config]);
+  const postFsDataText = useMemo(() => generatePostFsDataSh(config), [config]);
   const fileContextsText = useMemo(() => generateFileContextsAdd(config), [config]);
   const workflowText = useMemo(() => generateWorkflowDispatch(config), [config]);
 
@@ -71,6 +73,16 @@ export function ConfiguratorView({ config, overview, onChange }: ConfiguratorVie
           title="module.prop (Magisk / KernelSU)"
           downloadFilename="module.prop"
           code={modulePropText}
+          showLineNumbers
+        />
+      );
+    }
+    if (outputTab === 'postfs') {
+      return (
+        <CodeBlock
+          title="post-fs-data.sh (SELinux same_process_hal_file)"
+          downloadFilename="post-fs-data.sh"
+          code={postFsDataText}
           showLineNumbers
         />
       );
@@ -288,6 +300,7 @@ export function ConfiguratorView({ config, overview, onChange }: ConfiguratorVie
                 { id: 'command', label: 'Perintah' },
                 { id: 'metadata', label: 'Metadata JSON' },
                 { id: 'module', label: 'module.prop' },
+                { id: 'postfs', label: 'post-fs-data.sh' },
                 { id: 'contexts', label: 'file_contexts.add' },
                 { id: 'workflow', label: 'Workflow CLI' },
               ] as const

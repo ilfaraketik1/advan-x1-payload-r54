@@ -50,6 +50,7 @@ File `payload/egl-yuv-buckets.prop` menyimpan 12 YUV bucket (24 properti `hal_fo
 
 ## Catatan Deployment
 
-- Gunakan modul overlay systemless (Magisk / KernelSU) jika partisi `/vendor` bertipe `erofs` read-only.
-- Pastikan seluruh library GPU dan shim berlabel `u:object_r:same_process_hal_file:s0` agar dapat di-`dlopen` ke proses aplikasi dan `surfaceflinger`.
+- Gunakan modul overlay systemless (Magisk / KernelSU) jika partisi `/vendor` bertipe `erofs` read-only. Skrip `scripts/package-payload.sh` kini menyertakan `customize.sh` dan `post-fs-data.sh` untuk menerapkan `u:object_r:same_process_hal_file:s0` sebelum `surfaceflinger` dan `vendor.gralloc-4-0` berjalan.
+- Pastikan seluruh library GPU dan shim (termasuk `android.hardware.graphics.common-V6-ndk.so` dan `egl/mt6789/libGLES_mali.so`) berlabel `u:object_r:same_process_hal_file:s0`. Jika file pada partisi `/vendor` (`erofs`) berlabel `u:object_r:unlabeled:s0`, `surfaceflinger` dan `gralloc` akan crash saat boot; rebuild `vendor.img` dengan `vendor_file_contexts.merged` (`payload/file_contexts.add`) atau pasang modul delta KernelSU/Magisk yang sudah menjalankan `chcon` di `post-fs-data.sh`.
+- Nonaktifkan modul GPU lain yang bentrok dengan Mali kbase `r32p1-01eac0` (seperti `mali_panfrost_vk13`) sebelum boot.
 - Selalu verifikasi file dengan `sha256sum -c advan-x1-manifest-r54p1.txt` dan `sha256sum -c advan-x1-payload-r54p1.zip.sha256` sebelum pemasangan.

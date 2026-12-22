@@ -104,12 +104,39 @@ export function generateFileContextsAdd(config: PayloadConfig): string {
     return '# Revisi baseline r38p1 tidak menambahkan aturan companion baru di luar vendor_file_contexts stok.';
   }
   return [
-    '# Mali r54p1 companions new to this vendor -- same_process_hal_file, because the GPU user-mode',
-    '# stack is dlopen\'d INTO app and surfaceflinger processes. (graphics.common-V6-ndk is already',
-    '# covered by the common-V[0-9]+-ndk entry above.)',
-    `/vendor/lib(64)?/libmtk_mali_user\\.so                          ${ctx}`,
-    `/vendor/lib(64)?/libr54shim\\.so                                ${ctx}`,
-    `/vendor/lib(64)?/vendor\\.mediatek\\.hardware\\.graphics-V1-ndk\\.so ${ctx}`,
+    '# Mali r54p1 GPU & HAL libraries -- must carry u:object_r:same_process_hal_file:s0',
+    '# so surfaceflinger, hal_graphics_allocator_default (gralloc), mtk_hal_camera,',
+    '# and app processes can dlopen them under enforcing SELinux (avoids unlabeled:s0 denials).',
+    `/(vendor|system/vendor)/lib(64)?/android\\.hardware\\.graphics\\.common-V[0-9]+-ndk\\.so ${ctx}`,
+    `/(vendor|system/vendor)/lib(64)?/egl(/mt[0-9]+[a-z]*)?/libGLES_mali\\.so               ${ctx}`,
+    `/(vendor|system/vendor)/lib(64)?/libgpud\\.so                                          ${ctx}`,
+    `/(vendor|system/vendor)/lib(64)?/libmtk_mali_user\\.so                                 ${ctx}`,
+    `/(vendor|system/vendor)/lib(64)?/libr54shim\\.so                                       ${ctx}`,
+    `/(vendor|system/vendor)/lib(64)?/vendor\\.mediatek\\.hardware\\.graphics-V1-ndk\\.so      ${ctx}`,
+  ].join('\n');
+}
+
+export function generatePostFsDataSh(config: PayloadConfig): string {
+  const ctx = config.selinuxContext.trim() || 'u:object_r:same_process_hal_file:s0';
+  return [
+    '#!/system/bin/sh',
+    'MODDIR="${0%/*}"',
+    '',
+    '# Re-apply SELinux labels at early boot (before voidzmount/overlay & surfaceflinger)',
+    '# to prevent avc: denied { read } with u:object_r:unlabeled:s0 or adb_data_file.',
+    'if [ -d "$MODDIR/system/vendor" ]; then',
+    '  chown -R 0:0 "$MODDIR/system/vendor" 2>/dev/null || true',
+    '  find "$MODDIR/system/vendor" -type d -exec chmod 0755 {} + 2>/dev/null || true',
+    '  find "$MODDIR/system/vendor" -type f -exec chmod 0644 {} + 2>/dev/null || true',
+    '  chcon -R u:object_r:vendor_file:s0 "$MODDIR/system/vendor" 2>/dev/null || true',
+    `  find "$MODDIR/system/vendor" -type f -name '*.so' -exec chcon ${ctx} {} + 2>/dev/null || true`,
+    '  if [ -d "$MODDIR/system/vendor/etc" ]; then',
+    '    chcon -R u:object_r:vendor_configs_file:s0 "$MODDIR/system/vendor/etc" 2>/dev/null || true',
+    '  fi',
+    '  if [ -f "$MODDIR/system/vendor/etc/selinux/vendor_file_contexts" ]; then',
+    '    chcon u:object_r:file_contexts_file:s0 "$MODDIR/system/vendor/etc/selinux/vendor_file_contexts" 2>/dev/null || true',
+    '  fi',
+    'fi',
   ].join('\n');
 }
 
