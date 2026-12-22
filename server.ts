@@ -381,11 +381,23 @@ async function getRepoCache(): Promise<RepoCache> {
   return cachePromise;
 }
 
+async function readOptionalUtf8(fileName: string): Promise<string> {
+  try {
+    return await fs.readFile(path.join(ROOT_DIR, fileName), 'utf-8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      console.warn(`Optional file not found: ${fileName}`);
+      return '';
+    }
+    throw err;
+  }
+}
+
 async function loadRepoCache(): Promise<RepoCache> {
   const [readmeRaw, rawR38, rawR54, zipR38, zipR54] = await Promise.all([
     fs.readFile(path.join(ROOT_DIR, 'README.md'), 'utf-8'),
-    fs.readFile(path.join(ROOT_DIR, 'advan-x1-manifest-r38p1.txt'), 'utf-8'),
-    fs.readFile(path.join(ROOT_DIR, 'advan-x1-manifest-r54p1.txt'), 'utf-8'),
+    readOptionalUtf8('advan-x1-manifest-r38p1.txt'),
+    readOptionalUtf8('advan-x1-manifest-r54p1.txt'),
     readZipArchive('advan-x1-selinuxr38.zip', 'advan-x1-selinuxr38/'),
     readZipArchive('advan-x1-selinuxr54.zip', 'advan-x1-selinuxr54/'),
   ]);
@@ -487,16 +499,26 @@ async function loadRepoCache(): Promise<RepoCache> {
     systemExtMappingSha256: readZipText('precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256'),
   };
 
-  const downloads: DownloadableFile[] = await Promise.all(
+  const downloadCandidates = await Promise.all(
     Object.entries(ALLOWED_DOWNLOADS).map(async ([name, meta]) => {
-      const stat = await fs.stat(path.join(ROOT_DIR, name));
-      return {
-        name,
-        sizeBytes: stat.size,
-        description: meta.description,
-        kind: meta.kind,
-      };
+      try {
+        const stat = await fs.stat(path.join(ROOT_DIR, name));
+        return {
+          name,
+          sizeBytes: stat.size,
+          description: meta.description,
+          kind: meta.kind,
+        } satisfies DownloadableFile;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          return null;
+        }
+        throw err;
+      }
     }),
+  );
+  const downloads: DownloadableFile[] = downloadCandidates.filter(
+    (item): item is DownloadableFile => item !== null,
   );
 
   return {
@@ -869,18 +891,28 @@ async function startServer() {
 
   app.get('/api/repo-files', async (_req, res) => {
     try {
-      const files: RepoFileEntry[] = await Promise.all(
+      const fileCandidates = await Promise.all(
         REPO_TEXT_FILES.map(async (item) => {
-          const fullPath = path.join(ROOT_DIR, item.path);
-          const content = await fs.readFile(fullPath, 'utf-8');
-          return {
-            path: item.path,
-            category: item.category,
-            description: item.description,
-            sizeBytes: Buffer.byteLength(content, 'utf-8'),
-            content,
-          };
+          try {
+            const fullPath = path.join(ROOT_DIR, item.path);
+            const content = await fs.readFile(fullPath, 'utf-8');
+            return {
+              path: item.path,
+              category: item.category,
+              description: item.description,
+              sizeBytes: Buffer.byteLength(content, 'utf-8'),
+              content,
+            } satisfies RepoFileEntry;
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+              return null;
+            }
+            throw err;
+          }
         }),
+      );
+      const files: RepoFileEntry[] = fileCandidates.filter(
+        (item): item is RepoFileEntry => item !== null,
       );
       res.json({ files });
     } catch (err) {
